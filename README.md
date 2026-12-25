@@ -1,4 +1,8 @@
-# roadbench
+# RoadBench
+
+![RoadBench on its stand, showing trouble codes from a simulated car](docs/images/01-front-angle.png)
+
+Rendering of the design. It has not been built yet. [More pictures](docs/images/README.md)
 
 Handheld vehicle diagnostics for Raspberry Pi 5. The full plan is in `MASTER_PROMPT.md`.
 So far: the safety core, a simulated car, the touch screens and the hardware plan (`hardware/`).
