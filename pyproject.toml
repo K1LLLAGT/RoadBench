@@ -1,7 +1,7 @@
 [project]
 name = "roadbench"
-version = "0.1.0"
-description = "Handheld vehicle diagnostics for Raspberry Pi 5. Phase 0: simulator and safety core."
+version = "1.0.0b1"
+description = "Universal OBD-II diagnostics with automatic cable, protocol and vehicle detection."
 requires-python = ">=3.11"
 dependencies = []
 

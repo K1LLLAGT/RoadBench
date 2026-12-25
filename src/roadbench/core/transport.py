@@ -28,6 +28,8 @@ class TransportCaps:
     protocols: frozenset[str]
     max_payload: int
     can_listen_only: bool
+    protocol: str | None = None  # in use now
+    can_clear: bool = False
 
 
 @dataclass(frozen=True)

@@ -26,6 +26,15 @@ class Cable:
     problem: str | None
 
 
+def usb_id(fd: int) -> tuple[int, int]:
+    """Vendor and product number of an open USB device."""
+    try:
+        raw = os.pread(fd, 18, 0)
+    except OSError:
+        raw = b""
+    return int.from_bytes(raw[8:10], "little"), int.from_bytes(raw[10:12], "little")
+
+
 def find_cable(root: Path, usb_fd: int | None = None) -> Cable:
     override = os.environ.get("ROADBENCH_MONGOOSE_LIB")
     places = [Path(override)] if override else [
@@ -38,12 +47,8 @@ def find_cable(root: Path, usb_fd: int | None = None) -> Cable:
         return Cable(library, usb_fd, "The cable driver crashed. Unplug the cable, stop roadbench "
                                       "and start again.")
     if usb_fd is not None:
-        try:
-            raw = os.pread(usb_fd, 18, 0)
-        except OSError:
-            raw = b""
-        found = (int.from_bytes(raw[8:10], "little"), int.from_bytes(raw[10:12], "little"))
-        problem = None if found == USB_ID else "The USB device is not a MongoosePro GM II."
+        problem = None if usb_id(usb_fd) == USB_ID else (
+            "The USB device is not a MongoosePro GM II or an OBDLink SX.")
         return Cable(library, usb_fd, problem)
     if os.environ.get("MONGOOSE_PORT"):
         return Cable(library, None, None)
@@ -53,7 +58,7 @@ def find_cable(root: Path, usb_fd: int | None = None) -> Cable:
         return Cable(library, None, None)
     if "com.termux" in os.environ.get("PREFIX", ""):
         return Cable(library, None, "On Android, start with: bash scripts/android_cable.sh")
-    return Cable(library, None, "No Mongoose cable found. Plug it into the car and this device.")
+    return Cable(library, None, "No OBD cable found. Plug it into the car and this device.")
 
 
 class MongooseTransport:
@@ -65,7 +70,8 @@ class MongooseTransport:
 
     @property
     def caps(self) -> TransportCaps:
-        return TransportCaps("MongoosePro GM II", False, frozenset({"ISO15765"}), 7, False)
+        return TransportCaps("MongoosePro GM II", False, frozenset({"ISO15765"}), 7, False,
+                             "CAN 11-bit, 500 kbit/s")
 
     async def open(self, cfg: LinkConfig) -> None:
         if cfg.dialect is not Dialect.OBD2:

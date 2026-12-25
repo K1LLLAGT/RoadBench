@@ -131,7 +131,7 @@ def test_app_recognises_the_car_by_vin(tmp_path, library, monkeypatch):
 
     async def go():
         app = App(tmp_path)
-        state = await app.connect("mongoose")
+        state = await app.connect("cable")
         assert state["vehicle"] == "Example car" and not state["simulated"]
         assert (await app.live([0x0C]))["values"] == {0x0D: 0, 0x0C: 1726}
         assert not (await app.disconnect())["connected"]

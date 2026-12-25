@@ -6,13 +6,15 @@ import os
 import sys
 from pathlib import Path
 
+from roadbench import profiles
 from roadbench.adapters import factory
-from roadbench.adapters.mongoose import find_cable
+from roadbench.adapters.detect import find_adapter
 from roadbench.adapters.simulated import Faults, SimulatedVehicle, load_vehicle
 from roadbench.core import vin as vinlib
 from roadbench.core.audit import AuditLog
 from roadbench.core.errors import RoadbenchError
 from roadbench.core.guard import ConnectorLease
+from roadbench.core.identify import look_up
 from roadbench.prove import prove
 from roadbench.server import serve
 from roadbench.session import LOW_VOLTAGE, Report, Session, save
@@ -40,7 +42,9 @@ ADVICE = (
     ("no ECU answered", "Turn the ignition fully on, not just to accessory."),
     ("driver stopped", "Unplug the cable from this device, plug it back in and try again."),
     ("driver crashed", "Unplug the cable from this device, plug it back in and try again."),
-    ("No Mongoose cable", "Check the USB adapter, or flip the USB-C end over."),
+    ("USB chip", "Unplug the cable from this device, plug it back in and try again."),
+    ("did not answer; plug it", "Plug the cable into the car, then connect it here again."),
+    ("No OBD cable", "Check the USB adapter, or flip the USB-C end over."),
 )
 
 
@@ -51,6 +55,12 @@ def advice(problem: str) -> str | None:
 def show(r: Report, *, masked: bool = False) -> None:
     if r.simulated:
         print("*** SIMULATED CAR: values and codes are invented ***")
+    print(f"Cable    {r.adapter}")
+    if r.protocol:
+        print(f"Network  {r.protocol}")
+    if r.identity:
+        where = f"  (made in {r.identity.region})" if r.identity.region else ""
+        print(f"Car      {r.identity.label}{where}")
     volts = "unknown" if r.voltage is None else f"{r.voltage:.1f} V"
     low = r.voltage is not None and r.voltage < LOW_VOLTAGE
     print(f"Voltage  {volts}{'  LOW, read-only' if low else ''}")
@@ -68,6 +78,9 @@ def show(r: Report, *, masked: bool = False) -> None:
             print(f"  Light      {'ON' if e.readiness.warning_light else 'off'}")
             left = [k for k, done in (e.readiness.monitors or {}).items() if not done]
             print(f"  Monitors   {'not finished: ' + ', '.join(left) if left else 'all complete'}")
+        for text, values in (("Software", e.calibrations), ("Checksum", e.checksums)):
+            if values:
+                print(f"  {text:<11}{', '.join(values)}")
         for name, value in e.live.items():
             print(f"  {name:<34}{value}")
 
@@ -82,12 +95,14 @@ async def run(args: argparse.Namespace) -> None:
                     voltage=10.4 if args.fault == "low-voltage" else None)
     car = SimulatedVehicle(load_vehicle(vehicle_files()[args.vehicle]), faults)
     audit = AuditLog(ROOT / "audit" / "audit.jsonl")
-    session = Session(factory.mongoose(find_cable(ROOT, args.usb_fd), audit, ConnectorLease())
+    session = Session(factory.adapter(find_adapter(ROOT, args.usb_fd), audit, ConnectorLease())
                       if args.cable else factory.simulated(car, audit, ConnectorLease()))
     await session.open()
     try:
         if args.command == "clear":
-            path = await session.clear_codes(ask_operator, ROOT / "reports")
+            path = await session.clear_codes(
+                ask_operator, ROOT / "reports",
+                lambda vin, name: profiles.is_proved(ROOT, vin, name))
             print(f"Cleared. Earlier report: {path}\n")
         report = await session.report()
         show(report, masked=args.expect is not None)
@@ -95,6 +110,13 @@ async def run(args: argparse.Namespace) -> None:
             expected = load_vehicle(vehicle_files()[args.expect])
             same = report.vin == expected.vin
             print(f"\nVIN {'matches' if same else 'DOES NOT match'} {expected.name}")
+        if args.command == "auto":
+            kept = profiles.learn(ROOT, report)
+            print(f"\n{'Remembered this car: ' + str(kept) if kept else 'No VIN, so no profile.'}")
+        if args.online and report.vin:
+            print("\nFrom the online VIN lookup")
+            for name, value in look_up(report.vin).items():
+                print(f"  {name:<16}{value}")
         if args.command == "scan" and args.save:
             print(f"\nSaved {save(report, ROOT / 'reports')}")
         if args.frames and not args.cable:
@@ -116,14 +138,19 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--frames", action="store_true", help="show raw CAN frames")
         if name == "scan":
             p.add_argument("--save", action="store_true", help="save a report, VIN masked")
-            p.add_argument("--cable", action="store_true", help="use the Mongoose, read-only")
             p.add_argument("--expect", choices=names, help="check the VIN against this car")
         else:
-            p.set_defaults(cable=False, expect=None)
+            p.set_defaults(expect=None)
+        p.add_argument("--cable", action="store_true", help="use the OBD cable, not the simulator")
+        p.set_defaults(online=False)
+    p = sub.add_parser("auto", help="find the cable, protocol and car, read it and remember it")
+    p.add_argument("--online", action="store_true",
+                   help="also send the VIN to NHTSA's free lookup for model details")
+    p.set_defaults(cable=True, expect=None, vehicle="example", fault=None, frames=False)
     p = sub.add_parser("ui", help="start the touch screen")
     p.add_argument("--port", type=int, default=8080)
     p.add_argument("--url-file", type=Path, help=argparse.SUPPRESS)
-    p = sub.add_parser("prove", help="Phase 1 test: read a real car many times, read-only")
+    p = sub.add_parser("prove", help="read a real car 100 times, read-only")
     p.add_argument("--count", type=int, default=100)
     for p in sub.choices.values():
         p.add_argument("--usb-fd", type=int, help=argparse.SUPPRESS)
@@ -133,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
             serve(ROOT, args.port, args.usb_fd, args.url_file)
             return 0
         if args.command == "prove":
-            return prove(ROOT, find_cable(ROOT, args.usb_fd), args.count)
+            return prove(ROOT, find_adapter(ROOT, args.usb_fd), args.count)
         asyncio.run(run(args))
     except (RoadbenchError, OSError, ValueError) as e:
         print(f"Error: {e}", file=sys.stderr)

@@ -1,5 +1,6 @@
 """Generic OBD-II encoding and decoding. Sources: data/SOURCES.md."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from roadbench.core.errors import DecodeError, NegativeResponse
@@ -107,6 +108,19 @@ def decode_readiness(raw: bytes) -> Readiness:
     monitors = {n: not b >> (i + 4) & 1 for i, n in enumerate(_CONTINUOUS) if b >> i & 1}
     monitors |= {n: not d >> i & 1 for i, n in _SPARK.items() if c >> i & 1}
     return Readiness(bool(a & 0x80), a & 0x7F, monitors)
+
+
+def pick_engine(senders: Iterable[int]) -> int:
+    """The engine's usual address on each kind of bus, or else the lowest one heard."""
+    heard = set(senders)
+    return next((a for a in (0x7E8, 0x18DAF110, 0x10, 0x11) if a in heard), min(heard))
+
+
+def decode_items(body: bytes, size: int) -> list[bytes]:
+    """Service 09 list: a count byte, then items of one size."""
+    if not body or len(body) != 1 + size * body[0]:
+        raise DecodeError("vehicle information count does not match the data")
+    return [body[i:i + size] for i in range(1, len(body), size)]
 
 
 def decode_text(body: bytes) -> str:

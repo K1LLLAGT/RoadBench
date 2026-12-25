@@ -104,8 +104,8 @@ function renderStatus() {
     h("span", { class: "push" }),
     state.connected ? h("span", { id: "volts", class: low ? "lamp-on" : "calm" }, volts()) : "",
     state.connected ? h("span", { class: lost ? "lamp-on" : "calm" },
-      lost ? "No answer" : "CAN connected") : "",
-    h("span", { class: "calm" }, "Writes locked"),
+      lost ? "No answer" : "Connected") : "",
+    h("span", { class: "calm" }, state.can_clear && !state.simulated ? "Clearing allowed" : "Writes locked"),
     state.power ? h("span", { id: "unit", class: unitLow() ? "lamp-on" : "calm" }, unit()) : "",
     h("button", { onclick: () => { setTheme(night ? "day" : "night"); render(); } },
       night ? "Day" : "Night"),
@@ -131,11 +131,17 @@ function go(id) {
 }
 
 /* Connect: the vehicle's OBD connector, with the pins in use filled in */
+/* Data pins of each kind of car network */
+function dataPins() {
+  const name = state.report?.protocol || "CAN";
+  return name.includes("PWM") ? [2, 10] : name.includes("VPW") ? [2]
+    : name.startsWith("ISO") ? [7] : [6, 14];
+}
 function connector() {
   const on = state.connected;
   const svg = s("svg", { viewBox: "0 0 560 210", class: "connector", role: "img" });
   svg.append(s("title", {}, on
-    ? "OBD connector. In use: 4 and 5 ground, 6 and 14 CAN, 16 battery"
+    ? `OBD connector. In use: 4 and 5 ground, ${dataPins().join(" and ")} data, 16 battery`
     : "OBD connector with 16 pins, nothing connected"));
   svg.append(s("path", { class: "shell",
     d: "M34 8H526Q544 8 541 26L516 184Q513 202 495 202H65Q47 202 44 184L19 26Q16 8 34 8Z" }));
@@ -143,7 +149,7 @@ function connector() {
     const top = pin <= 8;
     const x = (top ? 66 : 84) + ((pin - 1) % 8) * (top ? 61 : 56);
     const y = top ? 36 : 120;
-    const kind = !on ? "" : pin === 16 ? " power" : [4, 5, 6, 14].includes(pin) ? " used" : "";
+    const kind = !on ? "" : pin === 16 ? " power" : [4, 5, ...dataPins()].includes(pin) ? " used" : "";
     svg.append(s("rect", { x: x - 17, y, width: 34, height: 54, rx: 4, class: `pin${kind}` }));
     svg.append(s("text", { x, y: y + 33,
       class: kind === " used" ? "on" : kind ? "power-text" : "" }, pin));
@@ -165,7 +171,7 @@ function connectScreen() {
       h("button", { class: "key", onclick: () => act(disconnect) }, "Disconnect")]
     : [h("label", {}, "Connection", h("select", { id: "link",
         onchange: (e) => { link = e.target.value; render(); } },
-      [["simulated", "Simulated car"], ["mongoose", "Mongoose cable"], ["can", "CAN board"]].map(([v, t]) =>
+      [["simulated", "Simulated car"], ["cable", "OBD cable"], ["can", "CAN board"]].map(([v, t]) =>
         h("option", { value: v, selected: v === link }, t)))),
       ...(link !== "simulated" ? [] : [
         choice("Car", "vehicle", Object.entries(state.vehicles)),
@@ -179,14 +185,14 @@ function connectScreen() {
       connector(),
       state.connected
         ? h("div", { class: "legend" },
-          h("span", {}, h("b", {}, "Pins 6 and 14"), "Main CAN bus"),
+          h("span", {}, h("b", {}, "Network"), state.report.protocol || "Main CAN bus"),
           h("span", {}, h("b", {}, "Pin 16"), volts()),
           h("span", {}, h("b", {}, "Pins 4 and 5"), "Ground"))
         : link !== "simulated"
           ? state.problems[link]
             ? h("div", { class: "alarm" }, h("h2", {}, "Not ready"),
               h("p", {}, state.problems[link]))
-            : h("p", {}, "Plug the handheld into the car, turn the ignition on and leave the "
+            : h("p", {}, "Plug the cable into the car, turn the ignition on and leave the "
               + "engine off. The car is recognised by its VIN. Nothing is changed on the car.")
           : h("p", {}, "A simulated car answers with made-up readings, for trying the screens.")),
     h("div", { class: "stack" }, side));
@@ -250,7 +256,7 @@ function codesScreen() {
       h("button", { class: "key", onclick: () => act(rescan, "Scanned again") }, "Scan again"),
       h("button", { class: "key", onclick: () => act(() => api("/api/save", {}), "Report saved") },
         "Save report"),
-      count && !silent.length && state.simulated ? h("button", { class: "key danger", onclick: () => act(askClear) },
+      count && !silent.length && state.can_clear ? h("button", { class: "key danger", onclick: () => act(askClear) },
         "Clear codes") : null));
 }
 
@@ -372,13 +378,15 @@ function carScreen() {
     r.vin ? h("p", { class: r.vin_check_digit_ok ? "calm" : "todo" }, r.vin_check_digit_ok
       ? "The VIN passes its check digit."
       : "The VIN fails the North American check digit. Compare it with the car.") : null,
-    h("table", {}, h("thead", {}, h("tr", {}, ["Module", "Address", "Stored", "Pending", "First fault"]
+    h("p", {}, [state.vehicle, r.adapter, r.protocol].filter(Boolean).join(", ")),
+    h("table", {}, h("thead", {}, h("tr", {}, ["Module", "Address", "Stored", "Pending", "First fault", "Software"]
       .map((t) => h("th", { scope: "col" }, t)))),
     h("tbody", {}, Object.entries(r.ecus).map(([address, e]) => h("tr", {},
       h("td", {}, moduleName(address, e)), h("td", {}, address),
       h("td", { class: e.stored === null ? "lamp-on" : "" }, e.stored?.length ?? "No reply"),
       h("td", { class: e.pending === null ? "lamp-on" : "" }, e.pending?.length ?? "No reply"),
-      h("td", {}, e.freeze_code || "None"))))),
+      h("td", {}, e.freeze_code || "None"),
+      h("td", {}, e.calibrations.join(", ") || "Not reported"))))),
     h("p", {}, "Generic OBD covers emissions-related modules. Brakes, airbags and body modules "
       + "need maker-specific support, which is planned for later."));
 }

@@ -11,16 +11,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from roadbench import profiles
 from roadbench.adapters import factory
 from roadbench.adapters.canboard import SocketCan, find_board
-from roadbench.adapters.mongoose import Cable, find_cable
+from roadbench.adapters.detect import SerialAdapter, find_adapter
+from roadbench.adapters.mongoose import Cable
 from roadbench.adapters.simulated import Faults, SimulatedVehicle, load_vehicle
 from roadbench.core.audit import AuditLog
 from roadbench.core.errors import LinkError, NotSupported, PolicyDenied
 from roadbench.core.guard import ConnectorLease
 from roadbench.power import published
 from roadbench.protocols import obd2
-from roadbench.session import LOW_VOLTAGE, OBD_CAN, Report, Session, save
+from roadbench.session import LOW_VOLTAGE, Report, Session, save
 
 FAULTS = {
     "none": Faults(), "slow": Faults(pending=3), "silent": Faults(silent=True),
@@ -52,21 +54,27 @@ class App:
         return {p.stem: p for p in (*sorted(folder.glob("local/*.toml")),
                                     *sorted(folder.glob("*.toml")))}
 
-    def cable(self) -> Cable:
-        return find_cable(self._root, self._usb_fd)
+    def cable(self) -> Cable | SerialAdapter:
+        return find_adapter(self._root, self._usb_fd)
 
     async def state(self) -> dict[str, Any]:
         names = {k: load_vehicle(p).name for k, p in self.vehicles().items()}
         return {
             "connected": self._session is not None, "vehicle": self._vehicle,
             "simulated": self._session is None or self._session.simulated,
-            "problems": {"simulated": None, "mongoose": self.cable().problem,
+            "problems": {"simulated": None, "cable": self.cable().problem,
                          "can": find_board().problem},
             "power": published(), "device": "ROADBENCH_DEVICE" in os.environ,
             "vehicles": names, "faults": list(FAULTS), "report": self._view(self._report),
             "pids": self._pids(), "recording": self._recording and self._recording.name,
-            "low_voltage": LOW_VOLTAGE, "moving_kmh": MOVING_KMH,
+            "can_clear": self._can_clear(), "low_voltage": LOW_VOLTAGE, "moving_kmh": MOVING_KMH,
         }
+
+    def _can_clear(self) -> bool:
+        if self._session is None or self._report is None:
+            return False
+        return self._session.simulated or (self._report.vin is not None and profiles.is_proved(
+            self._root, self._report.vin, self._session.adapter))
 
     def _pids(self) -> list[dict[str, Any]]:
         return [{"pid": p.pid, "name": p.name, "unit": p.unit} for p in obd2.PIDS.values()
@@ -79,8 +87,8 @@ class App:
     async def connect(self, link: str, vehicle: str = "", fault: str = "none") -> dict[str, Any]:
         async with self._lock:
             await self._close()
-            if link == "mongoose":
-                guarded = factory.mongoose(self.cable(), self._audit, self._lease)
+            if link == "cable":
+                guarded = factory.adapter(self.cable(), self._audit, self._lease)
             elif link == "can":
                 board = find_board()
                 if board.interface is None or board.problem:
@@ -98,21 +106,23 @@ class App:
             await session.open()
             try:
                 self._report = await session.report()
-                self._supported = (await session.supported()).get(OBD_CAN.rx_id, set())
+                found = await session.supported()
+                self._supported = found[obd2.pick_engine(found)]
+                profiles.learn(self._root, self._report)
             except BaseException:
                 await session.close()
                 self._report = None
                 raise
-            self._session, self._vehicle = session, self._name(self._report.vin)
+            self._session, self._vehicle = session, self._name(self._report)
         return await self.state()
 
-    def _name(self, vin: str | None) -> str:
+    def _name(self, report: Report) -> str:
         """Recognise a car by its VIN."""
         for path in self.vehicles().values():
             spec = load_vehicle(path)
-            if spec.vin == vin:
+            if spec.vin == report.vin:
                 return spec.name
-        return "Unknown car"
+        return report.identity.label if report.identity else "Unknown car"
 
     async def disconnect(self) -> dict[str, Any]:
         async with self._lock:
@@ -181,7 +191,8 @@ class App:
             raise PolicyDenied("the confirmation expired; start again")
         async with self._lock:
             session = self._open()
-            await session.clear_codes(lambda _: True, self._root / "reports")
+            await session.clear_codes(lambda _: True, self._root / "reports",
+                                      lambda vin, name: profiles.is_proved(self._root, vin, name))
             self._report = await session.report()
         return await self.state()
 

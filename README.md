@@ -4,9 +4,35 @@
 
 Rendering of the design. It has not been built yet. [More pictures](docs/images/README.md)
 
-Handheld vehicle diagnostics for Raspberry Pi 5. The full plan is in `MASTER_PROMPT.md`.
-So far: the safety core, a simulated car, the touch screens and the hardware plan (`hardware/`).
-The Mongoose adapter is written but not yet proven on a real car.
+Vehicle diagnostics for any car with an OBD-II port, on an Android tablet or phone (Termux) or a
+Raspberry Pi 5. RoadBench finds the cable, the car's network and the car by itself.
+
+**1.0 beta.** How it works: `docs/ARCHITECTURE.md`. What it can't do: `docs/LIMITATIONS.md`.
+It has not yet read a real car.
+
+## Any car, with an OBDLink SX and an Android tablet
+
+1. Install the Termux:API app from the same place as Termux, then run
+   `pkg install -y python termux-api git`.
+2. Plug the OBDLink into the car. Turn the ignition on and leave the engine off.
+3. Run this, then connect the cable to the tablet through the USB-A to USB-C adapter:
+
+```sh
+bash scripts/android_cable.sh --wait auto     # identify and read the car, as text
+bash scripts/android_cable.sh --wait          # the touch screens; choose OBD cable
+```
+
+No root and no driver are needed. Each real car gets a private file in `vehicles/local/profiles`.
+Add `--online` after `auto` to look up the model; that sends the VIN to the US government's
+free VIN service.
+
+**Clearing codes** works with the OBDLink once that car has passed the 100-reading test:
+
+```sh
+bash scripts/android_cable.sh prove
+```
+
+Then connect in the touch screens and press **Clear codes** on the Codes screen.
 
 ## Set up
 
@@ -56,7 +82,7 @@ bash scripts/android_cable.sh prove
 bash scripts/android_cable.sh                    # touch screens
 ```
 
-In the touch screens, choose **Mongoose cable** under Connection.
+In the touch screens, choose **OBD cable** under Connection.
 
 ## The finished handheld
 

@@ -131,8 +131,8 @@ def test_ui_command(monkeypatch):
 def test_cable_through_the_server(server, library, monkeypatch):  # noqa: F811
     monkeypatch.setenv("ROADBENCH_MONGOOSE_LIB", str(library))
     monkeypatch.setenv("MONGOOSE_PORT", "/dev/fake")
-    status, state = call(server, "/api/connect", {"link": "mongoose"})
-    assert status == 200 and not state["simulated"] and state["problems"]["mongoose"] is None
+    status, state = call(server, "/api/connect", {"link": "cable"})
+    assert status == 200 and not state["simulated"] and state["problems"]["cable"] is None
     confirm = call(server, "/api/clear/prepare", {})[1]["confirm"]
     status, body = call(server, "/api/clear", {"confirm": confirm})
     assert status == 409 and "real car" in body["error"]
@@ -142,5 +142,5 @@ def test_cable_through_the_server(server, library, monkeypatch):  # noqa: F811
 def test_missing_cable_is_explained(server, monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("ROADBENCH_MONGOOSE_LIB", raising=False)
-    status, body = call(server, "/api/connect", {"link": "mongoose"})
+    status, body = call(server, "/api/connect", {"link": "cable"})
     assert status == 502 and "driver" in body["error"]

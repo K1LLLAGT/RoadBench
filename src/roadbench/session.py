@@ -7,8 +7,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from roadbench.core import vin as vinlib
-from roadbench.core.errors import LinkError, PolicyDenied
+from roadbench.core.errors import DecodeError, LinkError, NegativeResponse, PolicyDenied
 from roadbench.core.guard import GuardedTransport
+from roadbench.core.identify import Identity, identify
 from roadbench.core.transport import Dialect, LinkConfig
 from roadbench.protocols import obd2
 
@@ -26,6 +27,9 @@ class EcuReport:
     readiness: obd2.Readiness | None = None
     freeze_code: str | None = None
     live: dict[str, str] = field(default_factory=dict)
+    calibrations: list[str] = field(default_factory=list)  # software versions
+    checksums: list[str] = field(default_factory=list)
+    pids: list[int] = field(default_factory=list)
 
 
 @dataclass
@@ -36,6 +40,9 @@ class Report:
     vin: str | None
     vin_check_digit_ok: bool | None
     ecus: dict[str, EcuReport]
+    adapter: str = ""
+    protocol: str | None = None
+    identity: Identity | None = None
 
 
 class Session:
@@ -45,6 +52,10 @@ class Session:
     @property
     def simulated(self) -> bool:
         return self._link.caps.simulated
+
+    @property
+    def adapter(self) -> str:
+        return self._link.caps.name
 
     async def open(self) -> None:
         await self._link.open(OBD_CAN)
@@ -92,7 +103,7 @@ class Session:
         supported = await self.supported()
         if not supported:
             raise LinkError("no ECU answered; check the ignition and the connector")
-        ecus = {ecu: EcuReport() for ecu in supported}
+        ecus = {ecu: EcuReport(pids=sorted(pids)) for ecu, pids in supported.items()}
 
         for service, name in ((0x03, "stored"), (0x07, "pending"), (0x0A, "permanent")):
             for ecu, body in (await self._all(service)).items():
@@ -109,17 +120,42 @@ class Session:
             for ecu, value in (await self.live(pid)).items():
                 ecus.setdefault(ecu, EcuReport()).live[item.name] = f"{value:.4g} {item.unit}"
 
+        for number, size, name in ((0x04, 16, "calibrations"), (0x06, 4, "checksums")):
+            for ecu, values in (await self._items(number, size)).items():
+                texts = [v.hex().upper() if size == 4 else
+                         v.strip(b"\0 ").decode("ascii", "replace") for v in values]
+                setattr(ecus.setdefault(ecu, EcuReport()), name, texts)
+
         vin = await self.vin()
+        caps = self._link.caps
         return Report(datetime.now(UTC).isoformat(timespec="seconds"), self._link.caps.simulated,
                       volts, vin, None if vin is None else vinlib.check_digit_ok(vin),
-                      {f"{k:03X}": v for k, v in sorted(ecus.items())})
+                      {f"{k:02X}": v for k, v in sorted(ecus.items())},
+                      caps.name, caps.protocol, identify(vin))
 
-    async def clear_codes(self, ask: Callable[[str], bool], reports: Path) -> Path:
+    async def _items(self, item: int, size: int) -> dict[int, list[bytes]]:
+        """An optional service 09 list. Modules that refuse it or garble it are left out."""
+        found = {}
+        for r in await self._link.functional(bytes((0x09, item))):
+            try:
+                found[r.rx_id] = obd2.decode_items(obd2.expect(r.payload, 0x09, item), size)
+            except (DecodeError, NegativeResponse):
+                continue
+        return found
+
+    async def clear_codes(self, ask: Callable[[str], bool], reports: Path,
+                          proved: Callable[[str, str], bool] = lambda vin, adapter: False
+                          ) -> Path:
         """Save a report, ask the operator, then clear. Returns the saved report's path."""
-        if not self._link.caps.simulated:
-            raise PolicyDenied("clearing codes on a real car stays off until the read-only "
-                               "tests have passed")
+        real = not self._link.caps.simulated
+        if real and not self._link.caps.can_clear:
+            raise PolicyDenied("this cable only reads; clearing real cars needs the OBDLink")
         before = await self.report()
+        if real and (before.vin is None or not proved(before.vin, self.adapter)):
+            raise PolicyDenied("clearing codes on a real car stays off until this car and cable "
+                               "have passed the 100-reading test (prove)")
+        if real and await self.read(0x0C) != 0:
+            raise PolicyDenied("the engine is running; turn it off, then the ignition back on")
         if before.voltage is None or before.voltage < LOW_VOLTAGE:
             raise PolicyDenied("vehicle voltage is low or unknown; staying read-only")
         if any(e.stored is None for e in before.ecus.values()):

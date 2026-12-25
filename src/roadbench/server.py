@@ -28,7 +28,7 @@ STATIC = {
     "/700.woff2": ("barlow-semi-condensed-latin-700-normal.woff2", "font/woff2"),
 }
 MAX_BODY = 4096
-CALL_SECONDS = 60
+CALL_SECONDS = 150
 Body = dict[str, Any]
 Action = Callable[[App, Body], Coroutine[Any, Any, Body]]
 

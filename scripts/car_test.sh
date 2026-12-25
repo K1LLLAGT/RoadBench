@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guided first test with the Mongoose. Read-only.
+# Guided first test with the OBD cable. Read-only.
 #   bash scripts/car_test.sh            at the car
 #   bash scripts/car_test.sh practice   anywhere: a stand-in cable tries every case
 set -uo pipefail
@@ -78,7 +78,7 @@ PY
     try "Good scan, different car" "" "$one" mongoose "DOES NOT match" scan --cable --expect saab
   fi
   try "Cable not found"           "" "[]" mongoose "Reseat the USB adapter" scan --cable --expect example
-  try "Two USB devices"           "" "$two" mongoose "Leave only the Mongoose" scan --cable --expect example
+  try "Two USB devices"           "" "$two" mongoose "Leave only the OBD cable" scan --cable --expect example
   try "Wrong USB device"          "" "$one" other "Unplug any other USB device" scan --cable --expect example
   try "OBD plug has no power"     novolt "$one" mongoose "check the fuse" scan --cable --expect example
   try "Cable not in the car"      loose "$one" mongoose "plug has 0.0 V" scan --cable --expect example
@@ -102,7 +102,7 @@ car() {
   cat <<'TEXT'
 Do these in order:
 
-  1. Plug the Mongoose into the OBD port.
+  1. Plug the cable into the OBD port.
   2. Turn the ignition on. Leave the engine off.
   3. Connect the USB end to this device.
 

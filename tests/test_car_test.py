@@ -21,7 +21,7 @@ def test_every_cable_problem_has_advice():
                  "no ECU answered; check the ignition and the connector",
                  "the cable driver stopped; unplug the cable and start again",
                  "The cable driver crashed. Unplug the cable",
-                 "No Mongoose cable found. Plug it into the car and this device."):
+                 "No OBD cable found. Plug it into the car and this device."):
         assert advice(text)
     assert advice("something else") is None
 
