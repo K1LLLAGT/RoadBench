@@ -91,3 +91,12 @@ scripts/check_driver.sh   # on the Pi: build the Mongoose driver and run its sel
 
 Experimental. Not yet proven on a real car, and the case has not been built or tested.
 Use at your own risk. Have someone qualified check the hardware before you use it.
+
+## License
+
+MIT, see `LICENSE`. These parts are not covered by it:
+
+- Barlow Semi Condensed fonts: SIL Open Font License 1.1, see `src/roadbench/ui/FONT-LICENSE.txt`.
+- Trouble-code titles in `src/roadbench/ui/codes.json`: from OBDex, CC0.
+- The Mongoose driver, `roffe/libj2534_mongoose`, is a separate project by its own author.
+  It is not included here. `scripts/check_driver.sh` downloads it.
