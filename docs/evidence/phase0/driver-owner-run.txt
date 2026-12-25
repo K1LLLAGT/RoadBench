@@ -1,0 +1,7 @@
+Pasted by the owner on 2026-12-24. The machine type was not recorded.
+
+HEAD is now at 8229974 feat(macos): build and install on macOS
+libj2534_mongoose git:(8229974) make && python3 test_fake.py
+cc -O2 -g -Wall -Wextra -fPIC -fvisibility=hidden -pthread -shared -o libj2534_mongoose.so mongoose.c -pthread
+mongoose: device lost: poll: hangup
+PASS

@@ -1,0 +1,31 @@
+Group,Item,Quantity,Sold as,Unit price USD,Price basis,Where to buy,Link,Notes,Have it
+0 Already have,Raspberry Pi 5 8 GB,1,,,,,,,yes
+0 Already have,MongoosePro GM II (18e1:0107),1,,,,,,Main vehicle interface,yes
+0 Already have,Fine-tip soldering iron,1,,,,,,,yes
+0 Already have,Heat-set insert tip,1,,,,,,Must fit M2.5 inserts,yes
+1 Core,Waveshare 7-DSI-TOUCH-C display,1,each,42.99,listed,Waveshare,https://www.waveshare.com/7-dsi-touch-c.htm,The case is drawn around this exact model,
+1 Core,"Anker Laptop Power Bank, model A1695, 90 Wh",1,each,119.99,listed,Anker,https://www.anker.com/products/a1695-anker-power-bank-25000mah-165w,The case is drawn around this exact model. Look it up on the Anker recall page first,
+1 Core,"USB-C to USB-C cable, 0.3 m, 60 W or better, one right-angled end",1,each,12,estimate,Amazon or Best Buy,,Straight plug no bigger than 12.5 x 7 mm and 24 mm long,
+1 Core,Raspberry Pi Active Cooler SC1148,1,each,12.95,listed,PiShop.us,https://www.pishop.us/product/raspberry-pi-active-cooler/,,
+1 Core,Raspberry Pi 45W USB-C power supply SC1731,1,each,16.95,listed,PiShop.us,https://www.pishop.us/product/raspberry-pi-45w-usb-c-power-supply-white/,"Charges the power bank, out of the case. Any good USB-C charger you own will do",
+1 Core,SanDisk High Endurance microSD 64 GB,1,each,30.95,listed,PiShop.us,https://www.pishop.us/product/sandisk-64gb-high-endurance-microsdxc-card/,,
+2 Case,Adafruit 4055 snap-in USB-A panel cable,1,each,4.95,listed,Adafruit,https://www.adafruit.com/product/4055,Mongoose plugs in here,
+2 Case,Adafruit 909 panel Ethernet cable,1,each,4.95,listed,Adafruit,https://www.adafruit.com/product/909,Two screws 25 mm apart,
+2 Case,"12 mm momentary push button, normally open, with wires",1,pack,10,estimate,Amazon (APIELE PBS-33B),,Power button,
+2 Case,"5 mm LED, 330 ohm resistor, 3.3 V active buzzer under 10 mA",1,assorted,10,estimate,Amazon or Micro Center,,,
+2 Case,"M2.5 x 4 mm heat-set inserts, 100 pack",1,pack,11.5,listed,CNC Kitchen US,https://cnckitchenus.store/collections/metric-inserts-1,,
+2 Case,"M2.5 socket-head screw kit, 4-20 mm",1,pack,15,estimate,Amazon (VGBUY 750 pc),,"Used: 10 mm x10, 8 mm x4, 6 mm x4 (6 mm only with the CAN board)",
+2 Case,M2.5 brass standoff assortment,1,pack,10,estimate,Amazon,,"Four M2.5 x 16 mm, male to female, 6 mm stud. They hold the Pi",
+2 Case,"M4 x 35 mm socket-head screw, pack",1,pack,3,estimate,Any hardware store,,"Two needed, for the stand",
+2 Case,"Hook-and-loop cinch strap with ring, 20 x 400 mm, pack of 2 or more",1,pack,8,estimate,Amazon or hardware store,,No thicker than 2 mm,
+2 Case,"Firm self-adhesive foam, 2 mm",1,sheet,8,estimate,Amazon or craft store,,Pads the power bank,
+2 Case,Adafruit 266 female jumper wires,1,pack,3.95,listed,Adafruit,https://www.adafruit.com/product/266,Light and buzzer leads,
+2 Case,Heat-shrink and 2.5 mm cable ties,1,assorted,8,estimate,Any hardware store,,,
+2 Case,Printed parts: about 505 g ASA and 137 g TPU 95A,1,order,200,estimate,Treatstock (choose a US shop),https://www.treatstock.com/,Expect 150 to 250. Wait for the final files. Not PLA,
+3 Second car connection,"Waveshare 2-CH CAN FD HAT, SKU 17075",1,each,46.99,listed,Waveshare,https://www.waveshare.com/2-ch-can-fd-hat.htm,Not needed for the Mongoose,
+3 Second car connection,"OBD2 male pigtail, 16 wires, 6.5 ft",1,each,13.99,listed,OBD Innovations,https://www.obdinnovations.com/16-pin-obd2-j1962-male-diagnostic-cable-pigtail-16-wires-6-5ft/,"Use pins 5, 6 and 14 only. Insulate the rest, especially pin 16, which is battery power",
+3 Second car connection,Cable gland to suit the OBD cable,1,pack,8,estimate,Amazon,,Measure the cable first. Adafruit PG-7 only takes 3.0-4.3 mm,
+3 Second car connection,"40-pin stacking header, about 16 mm tall",1,each,5,estimate,PiShop.us or Amazon,,Lifts the CAN board over the cooler,
+4 Later,OBDLink EX,1,each,69.95,listed 2026-12-24,OBDLink,,Older Ford and GM,
+4 Later,DoIP OBD-to-RJ45 cable,1,each,,,,,Newer cars only,
+4 Later,70-100 A programming power supply,1,each,,,,,Only if programming is ever turned on; not a battery charger,

@@ -1,0 +1,22 @@
+name = "Example car"
+vin = "1RBSA00008S000001"
+notes = """
+A made-up vehicle for tests and public copies of this repo.
+Known: name and VIN. Standard: OBD-II CAN addresses 7E0/7E8 and 7E1/7E9.
+Assumed: which modules answer, which PIDs they offer, no permanent-code support.
+Invented: all sensor values and trouble codes.
+"""
+
+[[ecu]]
+name = "SIM-Engine"
+tx_id = 0x7E0
+rx_id = 0x7E8
+pids = [0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x0F, 0x10, 0x11, 0x1F, 0x21, 0x2F, 0x42, 0x46]
+stored = ["P0171", "P0300", "P0420"]
+pending = ["P0442"]
+
+[[ecu]]
+name = "SIM-Transmission"
+tx_id = 0x7E1
+rx_id = 0x7E9
+pids = [0x0C, 0x0D]

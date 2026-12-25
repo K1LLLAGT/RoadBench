@@ -1,0 +1,21 @@
+RoadBench handheld print order. Units: mm. One of each part.
+
+1. Order test_piece first, on its own. Try the panel cables, a strap, one insert and one M4 screw in it.
+2. Measure the power bank, straps, USB-C plug and Pi with cooler (see Build it) before ordering the rest.
+
+Part         Size mm        Grams  Material         Walls/infill  Side on the bed
+test_piece   116 x 34 x 11  12     ASA, any color   4 / 40%       flat
+rear_shell   206 x 124 x 66 326    ASA, pale        5 / 100%      front face
+back_cover   206 x 61 x 21  65     ASA, pale        5 / 100%      flat inside face
+front_frame  206 x 124 x 16 63     ASA, dark        4 / 40%       front face
+kickstand    173 x 62 x 13  51     ASA, dark        5 / 100%      its back
+bumper       214 x 132 x 66 136    TPU 95A, amber   3 / 40%       front
+plug         17 x 17 x 8    1      TPU 95A, amber   3 / 40%       cap
+
+No supports. Not PLA: it softens in a hot car. Ask for well-bonded layers.
+Use the STL or 3MF for printing. STEP is for a shop that wants to edit or check a part.
+Never print the kickstand standing up.
+You fit the threaded inserts yourself.
+
+All strength and drop figures are estimates. Nothing has been built or tested.
+Have someone qualified check the design before use.

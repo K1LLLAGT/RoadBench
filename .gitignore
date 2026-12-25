@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+# Real VINs stay off GitHub
+vehicles/local/
+reports/
+audit/
+# Fetched by scripts/check_driver.sh; upstream has no LICENSE file
+third_party/build/
+recordings/
