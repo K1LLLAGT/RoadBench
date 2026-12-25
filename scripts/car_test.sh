@@ -81,6 +81,8 @@ PY
   try "Two USB devices"           "" "$two" mongoose "Leave only the Mongoose" scan --cable --expect example
   try "Wrong USB device"          "" "$one" other "Unplug any other USB device" scan --cable --expect example
   try "OBD plug has no power"     novolt "$one" mongoose "check the fuse" scan --cable --expect example
+  try "Cable not in the car"      loose "$one" mongoose "plug has 0.0 V" scan --cable --expect example
+  try "Car's network asleep"      noack "$one" mongoose "plug has 12.6 V" scan --cable --expect example
   try "Ignition off"              silent "$one" mongoose "ignition fully on" scan --cable --expect example
   try "Driver stops"              crash "$one" mongoose "plug it back in" scan --cable --expect example
   try "Reply lost, no wrong VIN"  lost "$one" mongoose "VIN      not reported" scan --cable --expect example

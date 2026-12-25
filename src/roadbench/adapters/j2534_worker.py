@@ -139,7 +139,15 @@ class Cable:
         while self.read(0) is not None:
             pass  # late answers to an earlier request
         out, count = message(can_id, payload), C.c_uint32(1)
-        self.check(self.lib.PassThruWriteMsgs(self.channel, C.byref(out), C.byref(count), 250))
+        try:
+            self.check(self.lib.PassThruWriteMsgs(self.channel, C.byref(out), C.byref(count),
+                                                  250))
+        except Failure as e:
+            if "only sent" not in str(e):
+                raise
+            # A CAN request only counts as sent once another module acknowledges it.
+            raise Failure(f"nothing on the car's network heard the cable; the OBD plug has "
+                          f"{self.volts():.1f} V ({e})") from e
         replies: list[tuple[int, str]] = []
         waits = 0
         end = time.monotonic() + window

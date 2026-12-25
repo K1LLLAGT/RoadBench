@@ -1,5 +1,5 @@
 /* A stand-in for the Mongoose driver, for tests. Same 32-bit ABI, no hardware.
- * FAKE_MODE: "", novolt, silent, lost, pending, crash, pushy (late and echoed messages). */
+ * FAKE_MODE: "", novolt, noack (no module on the bus; loose is the same at 0 V), silent, lost, pending, crash, pushy (late and echoed messages). */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,11 +52,12 @@ int32_t PassThruReadMsgs(uint32_t ch, Msg *m, uint32_t *n, uint32_t ms)
 }
 int32_t PassThruWriteMsgs(uint32_t ch, Msg *m, uint32_t *n, uint32_t ms)
 {
-	(void)ch; (void)ms; (void)n;
+	(void)ch; (void)ms;
 	uint32_t id = m->data[2] << 8 | m->data[3];
 	const uint8_t *q = m->data + 4;
 	if (filters < 8 || m->proto != 6 || m->tx != 0x40) return fail(0x17, "bad request");
 	if (id != 0x7DF && id != 0x7E0) return fail(0x0A, "bad id");
+	if (is("noack") || is("loose")) { *n = 0; return fail(9, "only sent 0 of 1 (device code 0x118)"); }
 	put(id, 9, "", 0); /* the driver reports each send */
 	if (is("silent")) return 0;
 	if (is("crash") && q[0] == 3) abort();
@@ -81,4 +82,4 @@ int32_t PassThruReadVersion(uint32_t dev, char *a, char *b, char *c)
 { (void)dev; strcpy(a, "1.2.3"); strcpy(b, "fake"); strcpy(c, "04.04"); return 0; }
 int32_t PassThruGetLastError(char *t) { strcpy(t, err); return 0; }
 int32_t PassThruIoctl(uint32_t ch, uint32_t id, void *in, void *out)
-{ (void)ch; (void)in; if (id != 3) return 1; *(uint32_t *)out = 12640; return 0; }
+{ (void)ch; (void)in; if (id != 3) return 1; *(uint32_t *)out = is("loose") ? 0 : 12640; return 0; }

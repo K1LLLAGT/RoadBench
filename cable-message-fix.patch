@@ -1,0 +1,92 @@
+--- a/scripts/car_test.sh
++++ b/scripts/car_test.sh
+@@ -81,6 +81,8 @@
+   try "Two USB devices"           "" "$two" mongoose "Leave only the Mongoose" scan --cable --expect example
+   try "Wrong USB device"          "" "$one" other "Unplug any other USB device" scan --cable --expect example
+   try "OBD plug has no power"     novolt "$one" mongoose "check the fuse" scan --cable --expect example
++  try "Cable not in the car"      loose "$one" mongoose "plug has 0.0 V" scan --cable --expect example
++  try "Car's network asleep"      noack "$one" mongoose "plug has 12.6 V" scan --cable --expect example
+   try "Ignition off"              silent "$one" mongoose "ignition fully on" scan --cable --expect example
+   try "Driver stops"              crash "$one" mongoose "plug it back in" scan --cable --expect example
+   try "Reply lost, no wrong VIN"  lost "$one" mongoose "VIN      not reported" scan --cable --expect example
+--- a/src/roadbench/adapters/j2534_worker.py
++++ b/src/roadbench/adapters/j2534_worker.py
+@@ -139,7 +139,15 @@
+         while self.read(0) is not None:
+             pass  # late answers to an earlier request
+         out, count = message(can_id, payload), C.c_uint32(1)
+-        self.check(self.lib.PassThruWriteMsgs(self.channel, C.byref(out), C.byref(count), 250))
++        try:
++            self.check(self.lib.PassThruWriteMsgs(self.channel, C.byref(out), C.byref(count),
++                                                  250))
++        except Failure as e:
++            if "only sent" not in str(e):
++                raise
++            # A CAN request only counts as sent once another module acknowledges it.
++            raise Failure(f"nothing on the car's network heard the cable; the OBD plug has "
++                          f"{self.volts():.1f} V ({e})") from e
+         replies: list[tuple[int, str]] = []
+         waits = 0
+         end = time.monotonic() + window
+--- a/src/roadbench/cli.py
++++ b/src/roadbench/cli.py
+@@ -35,6 +35,8 @@
+     ("not a MongoosePro", "Unplug any other USB device or hub."),
+     ("no power from the car", "Push the OBD plug in fully. If that does not help, check the "
+                               "fuse for the OBD port."),
++    ("nothing on the car's network", "Plug the cable into the car and turn the ignition fully on. "
++                                     "Near 0 V means it is not in the car's OBD port."),
+     ("no ECU answered", "Turn the ignition fully on, not just to accessory."),
+     ("driver stopped", "Unplug the cable from this device, plug it back in and try again."),
+     ("driver crashed", "Unplug the cable from this device, plug it back in and try again."),
+--- a/tests/fake_j2534.c
++++ b/tests/fake_j2534.c
+@@ -1,5 +1,5 @@
+ /* A stand-in for the Mongoose driver, for tests. Same 32-bit ABI, no hardware.
+- * FAKE_MODE: "", novolt, silent, lost, pending, crash, pushy (late and echoed messages). */
++ * FAKE_MODE: "", novolt, noack (no module on the bus; loose is the same at 0 V), silent, lost, pending, crash, pushy (late and echoed messages). */
+ #include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -52,11 +52,12 @@
+ }
+ int32_t PassThruWriteMsgs(uint32_t ch, Msg *m, uint32_t *n, uint32_t ms)
+ {
+-	(void)ch; (void)ms; (void)n;
++	(void)ch; (void)ms;
+ 	uint32_t id = m->data[2] << 8 | m->data[3];
+ 	const uint8_t *q = m->data + 4;
+ 	if (filters < 8 || m->proto != 6 || m->tx != 0x40) return fail(0x17, "bad request");
+ 	if (id != 0x7DF && id != 0x7E0) return fail(0x0A, "bad id");
++	if (is("noack") || is("loose")) { *n = 0; return fail(9, "only sent 0 of 1 (device code 0x118)"); }
+ 	put(id, 9, "", 0); /* the driver reports each send */
+ 	if (is("silent")) return 0;
+ 	if (is("crash") && q[0] == 3) abort();
+@@ -81,4 +82,4 @@
+ { (void)dev; strcpy(a, "1.2.3"); strcpy(b, "fake"); strcpy(c, "04.04"); return 0; }
+ int32_t PassThruGetLastError(char *t) { strcpy(t, err); return 0; }
+ int32_t PassThruIoctl(uint32_t ch, uint32_t id, void *in, void *out)
+-{ (void)ch; (void)in; if (id != 3) return 1; *(uint32_t *)out = 12640; return 0; }
++{ (void)ch; (void)in; if (id != 3) return 1; *(uint32_t *)out = is("loose") ? 0 : 12640; return 0; }
+--- a/tests/test_car_test.py
++++ b/tests/test_car_test.py
+@@ -17,6 +17,7 @@
+ def test_every_cable_problem_has_advice():
+     for text in ("The USB device is not a MongoosePro GM II.",
+                  "the cable has no power from the car; push it fully into the OBD port",
++                 "nothing on the car's network heard the cable; the OBD plug has 0.0 V",
+                  "no ECU answered; check the ignition and the connector",
+                  "the cable driver stopped; unplug the cable and start again",
+                  "The cable driver crashed. Unplug the cable",
+--- a/tests/test_mongoose.py
++++ b/tests/test_mongoose.py
+@@ -64,7 +64,8 @@
+ 
+ 
+ @needs_compiler
+-@pytest.mark.parametrize("mode,text", [("novolt", "push it fully"), ("silent", "ignition")])
++@pytest.mark.parametrize("mode,text", [("novolt", "push it fully"), ("silent", "ignition"),
++                                       ("noack", "12.6 V"), ("loose", "0.0 V")])
+ def test_no_connection(tmp_path, library, monkeypatch, mode, text):
+     monkeypatch.setenv("FAKE_MODE", mode)
+     with pytest.raises(LinkError, match=text):

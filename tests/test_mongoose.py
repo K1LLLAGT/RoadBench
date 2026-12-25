@@ -64,7 +64,8 @@ def test_single_value(tmp_path, library):
 
 
 @needs_compiler
-@pytest.mark.parametrize("mode,text", [("novolt", "push it fully"), ("silent", "ignition")])
+@pytest.mark.parametrize("mode,text", [("novolt", "push it fully"), ("silent", "ignition"),
+                                       ("noack", "12.6 V"), ("loose", "0.0 V")])
 def test_no_connection(tmp_path, library, monkeypatch, mode, text):
     monkeypatch.setenv("FAKE_MODE", mode)
     with pytest.raises(LinkError, match=text):

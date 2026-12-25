@@ -17,6 +17,7 @@ ROOT = Path(__file__).parents[1]
 def test_every_cable_problem_has_advice():
     for text in ("The USB device is not a MongoosePro GM II.",
                  "the cable has no power from the car; push it fully into the OBD port",
+                 "nothing on the car's network heard the cable; the OBD plug has 0.0 V",
                  "no ECU answered; check the ignition and the connector",
                  "the cable driver stopped; unplug the cable and start again",
                  "The cable driver crashed. Unplug the cable",

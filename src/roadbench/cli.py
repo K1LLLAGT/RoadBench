@@ -35,6 +35,8 @@ ADVICE = (
     ("not a MongoosePro", "Unplug any other USB device or hub."),
     ("no power from the car", "Push the OBD plug in fully. If that does not help, check the "
                               "fuse for the OBD port."),
+    ("nothing on the car's network", "Plug the cable into the car and turn the ignition fully on. "
+                                     "Near 0 V means it is not in the car's OBD port."),
     ("no ECU answered", "Turn the ignition fully on, not just to accessory."),
     ("driver stopped", "Unplug the cable from this device, plug it back in and try again."),
     ("driver crashed", "Unplug the cable from this device, plug it back in and try again."),
