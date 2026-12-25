@@ -86,3 +86,8 @@ Faults: `silent`, `unplugged`, `slow`, `low-voltage`. The `saab` car exists only
 scripts/check.sh          # lint, types and tests
 scripts/check_driver.sh   # on the Pi: build the Mongoose driver and run its self-test
 ```
+
+## Warning
+
+Experimental. Not yet proven on a real car, and the case has not been built or tested.
+Use at your own risk. Have someone qualified check the hardware before you use it.
