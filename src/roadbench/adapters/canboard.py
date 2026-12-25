@@ -52,6 +52,10 @@ def find_board(network: Path = Path("/sys/class/net"), helper: Path = MODE_HELPE
     return Board(None, "No CAN board found. It only works on the assembled handheld.")
 
 
+# From <linux/can/raw.h>. Python only names it from 3.13 on.
+CAN_RAW_ERR_FILTER = 2
+
+
 class SocketCan:
     def __init__(self, interface: str) -> None:
         self._interface = interface
@@ -65,7 +69,7 @@ class SocketCan:
         if done.returncode:
             raise LinkError(f"could not set up the CAN board: {done.stderr.strip()}")
         s = socket.socket(socket.AF_CAN, socket.SOCK_RAW, socket.CAN_RAW)
-        s.setsockopt(socket.SOL_CAN_RAW, socket.CAN_RAW_ERR_FILTER, 0x1FFFFFFF)
+        s.setsockopt(socket.SOL_CAN_RAW, CAN_RAW_ERR_FILTER, 0x1FFFFFFF)
         s.bind((self._interface,))
         self._socket = s
 
